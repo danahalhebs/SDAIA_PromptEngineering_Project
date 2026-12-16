@@ -1,0 +1,1565 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>حجز قاعات التدريب | بوابة المركز</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'IBM Plex Sans Arabic', sans-serif;
+    }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.45); border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(148, 163, 184, 0.75); }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 antialiased selection:bg-emerald-600 selection:text-white">
+  <div id="root"></div>
+
+  <script src="https://unpkg.com/react@18/umd/react.development.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js" crossorigin></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+  <script type="text/babel">
+    const { useState, useEffect } = React;
+
+    // --- MOCK DATA: 5 TRAINING HALLS (INCLUDING GRAND HALL CLOSED OCT 27-29) ---
+    const INITIAL_HALLS = [
+      {
+        id: "hall-1",
+        name: "القاعة الكبرى",
+        floor: "الدور الأرضي - الجناح الرئيسي",
+        capacity: 120,
+        equipment: ["شاشة LED عملاقة", "نظام صوتي متكامل", "بث مباشر", "منصة متحدثين"],
+        isClosed: true,
+        closureStart: "2026-10-27",
+        closureEnd: "2026-10-29",
+        closureReason: "أعمال صيانة دورية وتحديث أنظمة الصوت والإضاءة (27 إلى 29 أكتوبر)",
+      },
+      {
+        id: "hall-2",
+        name: "قاعة الابتكار الرقمي",
+        floor: "الدور الأول - الجناح الشرقي",
+        capacity: 40,
+        equipment: ["سبورة ذكية تفاعلية", "30 جهاز حاسب", "شبكة عالية السرعة"],
+        isClosed: false,
+        closureStart: "",
+        closureEnd: "",
+        closureReason: "",
+      },
+      {
+        id: "hall-3",
+        name: "قاعة ورش العمل التفاعلية",
+        floor: "الدور الأول - الجناح الغربي",
+        capacity: 30,
+        equipment: ["طاولات مرنة قابلة للتشكيل", "شاشات عرض جانبية", "أدوات عصف ذهني"],
+        isClosed: false,
+        closureStart: "",
+        closureEnd: "",
+        closureReason: "",
+      },
+      {
+        id: "hall-4",
+        name: "قاعة القيادات التنفيذية",
+        floor: "الدور الثاني - جناح الإدارة",
+        capacity: 20,
+        equipment: ["نظام اجتماعات مرئية 4K", "طاولة مستديرة", "ضيافة مدمجة"],
+        isClosed: false,
+        closureStart: "",
+        closureEnd: "",
+        closureReason: "",
+      },
+      {
+        id: "hall-5",
+        name: "قاعة التدريب المساندة",
+        floor: "الدور الأرضي - الجناح الشمالي",
+        capacity: 50,
+        equipment: ["جهاز عرض ليزر", "نظام صوتي", "مقاعد تدريبية"],
+        isClosed: false,
+        closureStart: "",
+        closureEnd: "",
+        closureReason: "",
+      },
+    ];
+
+    // --- MOCK DATA: 10 SAMPLE BOOKINGS (NO REAL PERSONAL DATA) ---
+    const INITIAL_BOOKINGS = [
+      {
+        id: "TRN-1001",
+        hallId: "hall-2",
+        hallName: "قاعة الابتكار الرقمي",
+        employeeName: "أحمد السالم (موظف تجريبي ١)",
+        department: "إدارة التحول الرقمي",
+        courseTitle: "أساسيات تحليل البيانات باستخدام الذكاء الاصطناعي",
+        date: "2026-10-25",
+        timeSlot: "09:00 ص - 12:00 م",
+        attendees: 28,
+        status: "مؤكد",
+        notes: "تجهيز برمجيات التحليل على الأجهزة مسبقًا.",
+      },
+      {
+        id: "TRN-1002",
+        hallId: "hall-1",
+        hallName: "القاعة الكبرى",
+        employeeName: "سارة العبدالله (موظف تجريبي ٢)",
+        department: "إدارة التطوير المؤسسي",
+        courseTitle: "الملتقى السنوي للتميز الإداري",
+        date: "2026-10-26",
+        timeSlot: "09:00 ص - 01:00 م",
+        attendees: 110,
+        status: "مؤكد",
+        notes: "يوم واحد قبل بدء إغلاق الصيانة المجدول.",
+      },
+      {
+        id: "TRN-1003",
+        hallId: "hall-3",
+        hallName: "قاعة ورش العمل التفاعلية",
+        employeeName: "خالد المنصور (موظف تجريبي ٣)",
+        department: "إدارة الموارد البشرية",
+        courseTitle: "مهارات التواصل الفعال وبناء فرق العمل",
+        date: "2026-10-27",
+        timeSlot: "10:00 ص - 01:00 م",
+        attendees: 24,
+        status: "قيد المراجعة",
+        notes: "ترتيب الطاولات على شكل مجموعات دائرية.",
+      },
+      {
+        id: "TRN-1004",
+        hallId: "hall-4",
+        hallName: "قاعة القيادات التنفيذية",
+        employeeName: "نورة الفهد (موظف تجريبي ٤)",
+        department: "مكتب التخطيط الاستراتيجي",
+        courseTitle: "ورشة مراجعة مؤشرات الأداء للربع الرابع",
+        date: "2026-10-28",
+        timeSlot: "09:30 ص - 12:30 م",
+        attendees: 16,
+        status: "مؤكد",
+        notes: "مطلوب تفعيل نظام الاتصال المرئي للفرع الآخر.",
+      },
+      {
+        id: "TRN-1005",
+        hallId: "hall-1",
+        hallName: "القاعة الكبرى",
+        employeeName: "فهد الدوسري (موظف تجريبي ٥)",
+        department: "إدارة العلاقات العامة",
+        courseTitle: "ندوة السلامة المهنية في بيئة العمل",
+        date: "2026-10-28",
+        timeSlot: "09:00 ص - 12:00 م",
+        attendees: 95,
+        status: "مرفوض",
+        notes: "تم الرفض تلقائيًا لتعارض الموعد مع إغلاق القاعة للصيانة (27-29 أكتوبر).",
+      },
+      {
+        id: "TRN-1006",
+        hallId: "hall-5",
+        hallName: "قاعة التدريب المساندة",
+        employeeName: "ريم القحطاني (موظف تجريبي ٦)",
+        department: "إدارة الجودة",
+        courseTitle: "تطبيق معايير الحوكمة والامتثال",
+        date: "2026-10-29",
+        timeSlot: "01:00 م - 04:00 م",
+        attendees: 42,
+        status: "قيد المراجعة",
+        notes: "",
+      },
+      {
+        id: "TRN-1007",
+        hallId: "hall-1",
+        hallName: "القاعة الكبرى",
+        employeeName: "أحمد السالم (موظف تجريبي ١)",
+        department: "إدارة التحول الرقمي",
+        courseTitle: "حفل إطلاق المنصة التدريبية المحدثة",
+        date: "2026-10-30",
+        timeSlot: "10:00 ص - 01:00 م",
+        attendees: 115,
+        status: "مؤكد",
+        notes: "بعد انتهاء فترة الصيانة مباشرة.",
+      },
+      {
+        id: "TRN-1008",
+        hallId: "hall-2",
+        hallName: "قاعة الابتكار الرقمي",
+        employeeName: "طارق الزهراني (موظف تجريبي ٧)",
+        department: "إدارة أمن المعلومات",
+        courseTitle: "الوعي بالأمن السيبراني وحماية البيانات",
+        date: "2026-11-01",
+        timeSlot: "09:00 ص - 12:00 م",
+        attendees: 35,
+        status: "قيد المراجعة",
+        notes: "",
+      },
+      {
+        id: "TRN-1009",
+        hallId: "hall-3",
+        hallName: "قاعة ورش العمل التفاعلية",
+        employeeName: "أحمد السالم (موظف تجريبي ١)",
+        department: "إدارة التحول الرقمي",
+        courseTitle: "تصميم تجربة المستخدم للخدمات الداخلية",
+        date: "2026-10-18",
+        timeSlot: "09:00 ص - 12:00 م",
+        attendees: 22,
+        status: "مكتمل",
+        notes: "تم تنفيذ الورشة بنجاح.",
+      },
+      {
+        id: "TRN-1010",
+        hallId: "hall-5",
+        hallName: "قاعة التدريب المساندة",
+        employeeName: "منى الشمري (موظف تجريبي ٨)",
+        department: "إدارة التدريب والتطوير",
+        courseTitle: "إعداد المدربين المعتمدين (TOT)",
+        date: "2026-11-03",
+        timeSlot: "09:00 ص - 02:00 م",
+        attendees: 45,
+        status: "مؤكد",
+        notes: "",
+      },
+    ];
+
+    const STORAGE_KEY_HALLS = "training_center_halls_v1";
+    const STORAGE_KEY_BOOKINGS = "training_center_bookings_v1";
+
+    function StatusBadge({ status }) {
+      const styles = {
+        "مؤكد": "bg-emerald-50 text-emerald-700 border-emerald-200",
+        "قيد المراجعة": "bg-amber-50 text-amber-700 border-amber-200",
+        "مرفوض": "bg-rose-50 text-rose-700 border-rose-200",
+        "مكتمل": "bg-sky-50 text-sky-700 border-sky-200",
+        "ملغي": "bg-slate-100 text-slate-600 border-slate-200",
+      };
+      const icons = {
+        "مؤكد": "✓",
+        "قيد المراجعة": "◐",
+        "مرفوض": "✕",
+        "مكتمل": "★",
+        "ملغي": "−",
+      };
+      return (
+        <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-bold border rounded-full ${styles[status] || "bg-slate-100 text-slate-700"}`}>
+          <span>{icons[status] || "•"}</span>
+          <span>{status}</span>
+        </span>
+      );
+    }
+
+    function App() {
+      // Role Switcher: 'employee' (أنا موظف) vs 'coordinator' (أنا المنسق)
+      const [role, setRole] = useState("employee");
+
+      // Active Page: 'home' | 'book' | 'my-bookings' | 'coordinator'
+      const [activePage, setActivePage] = useState("home");
+
+      // Local-First State
+      const [halls, setHalls] = useState(() => {
+        try {
+          const saved = localStorage.getItem(STORAGE_KEY_HALLS);
+          return saved ? JSON.parse(saved) : INITIAL_HALLS;
+        } catch {
+          return INITIAL_HALLS;
+        }
+      });
+
+      const [bookings, setBookings] = useState(() => {
+        try {
+          const saved = localStorage.getItem(STORAGE_KEY_BOOKINGS);
+          return saved ? JSON.parse(saved) : INITIAL_BOOKINGS;
+        } catch {
+          return INITIAL_BOOKINGS;
+        }
+      });
+
+      useEffect(() => {
+        try {
+          localStorage.setItem(STORAGE_KEY_HALLS, JSON.stringify(halls));
+          localStorage.setItem(STORAGE_KEY_BOOKINGS, JSON.stringify(bookings));
+        } catch (e) {
+          console.error("Local storage save error", e);
+        }
+      }, [halls, bookings]);
+
+      // Toast & Alert Messages
+      const [toast, setToast] = useState(null);
+      const showToast = (text, type = "success") => {
+        setToast({ text, type });
+        setTimeout(() => setToast(null), 4000);
+      };
+
+      // Booking Form State
+      const [form, setForm] = useState({
+        hallId: "hall-2",
+        employeeName: "أحمد السالم (موظف تجريبي ١)",
+        department: "إدارة التحول الرقمي",
+        courseTitle: "",
+        date: "2026-10-28",
+        timeSlot: "09:00 ص - 12:00 م",
+        attendees: 25,
+        notes: "",
+      });
+      const [formError, setFormError] = useState("");
+
+      // Filter for Coordinator & My Bookings
+      const [statusFilter, setStatusFilter] = useState("الكل");
+
+      // Coordinator Close Hall Modal State
+      const [isCloseModalOpen, setIsCloseModalOpen] = useState(false);
+      const [closeHallForm, setCloseHallForm] = useState({
+        hallId: "hall-2",
+        closureStart: "2026-10-27",
+        closureEnd: "2026-10-29",
+        closureReason: "",
+      });
+
+      // Switch page smoothly when toggling role
+      const handleRoleSwitch = (nextRole) => {
+        setRole(nextRole);
+        if (nextRole === "coordinator") {
+          setActivePage("coordinator");
+          showToast("تم التبديل إلى وضع المنسق: يمكنك الآن اعتماد الطلبات وإدارة القاعات.");
+        } else {
+          if (activePage === "coordinator") setActivePage("home");
+          showToast("تم التبديل إلى وضع الموظف.");
+        }
+      };
+
+      // Helper: Check if a date falls within a hall's closure period
+      const isDateInClosure = (hall, dateStr) => {
+        if (!hall || !hall.isClosed || !hall.closureStart || !hall.closureEnd) return false;
+        return dateStr >= hall.closureStart && dateStr <= hall.closureEnd;
+      };
+
+      // Quick Book from Home Hall Card
+      const handleQuickBookHall = (hallId) => {
+        const selected = halls.find((h) => h.id === hallId);
+        setForm((prev) => ({
+          ...prev,
+          hallId,
+          // Default to a safe date if hall is closed on Oct 27-29
+          date: selected && selected.isClosed ? "2026-10-30" : "2026-10-28",
+        }));
+        setFormError("");
+        setActivePage("book");
+      };
+
+      // Submit New Booking
+      const handleBookingSubmit = (e) => {
+        e.preventDefault();
+        setFormError("");
+
+        const selectedHall = halls.find((h) => h.id === form.hallId);
+        if (!selectedHall) return;
+
+        // 0. Check Past Date (prevent booking dates before today)
+        const todayStr = new Date().toLocaleDateString("en-CA");
+        if (form.date < todayStr) {
+          setFormError(
+            `عذرًا، لا يمكن الحجز في تاريخ قديم (${form.date}). يرجى اختيار تاريخ اليوم (${todayStr}) أو تاريخ مستقبلي.`
+          );
+          return;
+        }
+
+        // 1. Check Closure Period (e.g., Grand Hall Oct 27-29)
+        if (isDateInClosure(selectedHall, form.date)) {
+          setFormError(
+            `عذرًا، «${selectedHall.name}» مغلقة خلال الفترة من ${selectedHall.closureStart} إلى ${selectedHall.closureEnd} (${selectedHall.closureReason}). يرجى اختيار تاريخ آخر أو قاعة بديلة.`
+          );
+          return;
+        }
+
+        // 2. Check Capacity
+        if (Number(form.attendees) > selectedHall.capacity) {
+          setFormError(
+            `عدد الحضور (${form.attendees}) يتجاوز السعة القصوى لـ «${selectedHall.name}» والبالغة ${selectedHall.capacity} متدرب.`
+          );
+          return;
+        }
+
+        // 3. Check Time Conflict with Confirmed/Pending Bookings
+        const conflict = bookings.find(
+          (b) =>
+            b.hallId === form.hallId &&
+            b.date === form.date &&
+            b.timeSlot === form.timeSlot &&
+            (b.status === "مؤكد" || b.status === "قيد المراجعة")
+        );
+        if (conflict) {
+          setFormError(
+            `يوجد تعارض في الموعد! «${selectedHall.name}» محجوزة مسبقًا في نفس التاريخ والفترة (${conflict.courseTitle}).`
+          );
+          return;
+        }
+
+        const newBooking = {
+          id: `TRN-${1000 + bookings.length + 1}`,
+          hallId: selectedHall.id,
+          hallName: selectedHall.name,
+          employeeName: form.employeeName,
+          department: form.department,
+          courseTitle: form.courseTitle.trim(),
+          date: form.date,
+          timeSlot: form.timeSlot,
+          attendees: Number(form.attendees),
+          status: "قيد المراجعة",
+          notes: form.notes.trim(),
+        };
+
+        setBookings([newBooking, ...bookings]);
+        setForm((prev) => ({ ...prev, courseTitle: "", notes: "" }));
+        showToast(`تم إرسال طلب حجز «${selectedHall.name}» بنجاح (رقم ${newBooking.id}).`);
+        setActivePage("my-bookings");
+      };
+
+      // Cancel Booking by Employee
+      const handleCancelBooking = (id) => {
+        setBookings((prev) =>
+          prev.map((b) => (b.id === id ? { ...b, status: "ملغي" } : b))
+        );
+        showToast(`تم إلغاء الحجز رقم ${id}.`);
+      };
+
+      // Coordinator Actions: Approve / Reject Booking
+      const handleCoordinatorDecision = (id, decision) => {
+        setBookings((prev) =>
+          prev.map((b) => (b.id === id ? { ...b, status: decision } : b))
+        );
+        showToast(`تم تحديث حالة الطلب ${id} إلى «${decision}».`);
+      };
+
+      // Coordinator Action: Toggle Hall Closure
+      const handleToggleHallClosure = (hallId) => {
+        setHalls((prev) =>
+          prev.map((h) => {
+            if (h.id !== hallId) return h;
+            const nextClosed = !h.isClosed;
+            return {
+              ...h,
+              isClosed: nextClosed,
+              closureStart: nextClosed ? (h.closureStart || "2026-10-27") : "",
+              closureEnd: nextClosed ? (h.closureEnd || "2026-10-29") : "",
+              closureReason: nextClosed
+                ? h.closureReason || "إغلاق مؤقت للصيانة من 27 إلى 29 أكتوبر"
+                : "",
+            };
+          })
+        );
+        showToast("تم تحديث حالة القاعة وحفظها.");
+      };
+
+      // Coordinator Action: Submit Custom Hall Closure
+      const handleCloseHallSubmit = (e) => {
+        e.preventDefault();
+        const targetHall = halls.find((h) => h.id === closeHallForm.hallId);
+        if (!targetHall) return;
+
+        setHalls((prev) =>
+          prev.map((h) =>
+            h.id === closeHallForm.hallId
+              ? {
+                  ...h,
+                  isClosed: true,
+                  closureStart: closeHallForm.closureStart,
+                  closureEnd: closeHallForm.closureEnd,
+                  closureReason: closeHallForm.closureReason.trim(),
+                }
+              : h
+          )
+        );
+        setIsCloseModalOpen(false);
+        setCloseHallForm((prev) => ({ ...prev, closureReason: "" }));
+        showToast(`تم إغلاق «${targetHall.name}» من ${closeHallForm.closureStart} إلى ${closeHallForm.closureEnd}.`);
+      };
+
+      // Reset Demo Data
+      const handleResetDemo = () => {
+        setHalls(INITIAL_HALLS);
+        setBookings(INITIAL_BOOKINGS);
+        localStorage.removeItem(STORAGE_KEY_HALLS);
+        localStorage.removeItem(STORAGE_KEY_BOOKINGS);
+        showToast("تمت استعادة البيانات التجريبية الافتراضية (5 قاعات و10 حجوزات).");
+      };
+
+      // Derived Stats
+      const pendingCount = bookings.filter((b) => b.status === "قيد المراجعة").length;
+      const confirmedCount = bookings.filter((b) => b.status === "مؤكد").length;
+      const openHallsCount = halls.filter((h) => !h.isClosed).length;
+
+      // Employee's bookings (matching current demo employee or newly created)
+      const myBookings = bookings.filter((b) => b.employeeName.includes("أحمد السالم"));
+
+      const filteredCoordinatorBookings =
+        statusFilter === "الكل"
+          ? bookings
+          : bookings.filter((b) => b.status === statusFilter);
+
+      return (
+        <div className="min-h-screen bg-slate-50 text-slate-900 pb-24 md:pb-12">
+          {/* TOP HEADER (Cloud Modern Aesthetic matching reference image) */}
+          <header className="bg-white/95 backdrop-blur-md border-b border-slate-200/90 sticky top-0 z-40">
+            <div className="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+              {/* Brand */}
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center font-extrabold text-lg shadow-sm shadow-emerald-600/20">
+                  قاعات
+                </div>
+                <div>
+                  <h1 className="font-bold text-base sm:text-lg text-slate-900 leading-tight">
+                    بوابة حجز قاعات التدريب
+                  </h1>
+                  <p className="text-xs text-slate-500">
+                    مركز التدريب والتطوير • إدارة القاعات والجدولة
+                  </p>
+                </div>
+              </div>
+
+              {/* Persistent Role Switcher (No Login) */}
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-medium text-slate-500 hidden sm:inline">
+                  الدور الحالي:
+                </span>
+                <div className="p-1 rounded-xl bg-slate-100 border border-slate-200 flex items-center gap-1">
+                  <button
+                    onClick={() => handleRoleSwitch("employee")}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                      role === "employee"
+                        ? "bg-emerald-600 text-white shadow-sm"
+                        : "text-slate-600 hover:text-slate-900"
+                    }`}
+                  >
+                    👤 أنا موظف
+                  </button>
+                  <button
+                    onClick={() => handleRoleSwitch("coordinator")}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                      role === "coordinator"
+                        ? "bg-emerald-600 text-white shadow-sm"
+                        : "text-slate-600 hover:text-slate-900"
+                    }`}
+                  >
+                    🛡️ أنا المنسق
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {/* Desktop Navigation Bar */}
+            <nav className="max-w-7xl mx-auto px-4 pb-2.5 hidden md:flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => setActivePage("home")}
+                  className={`px-4 py-2 rounded-xl text-sm font-bold flex items-center gap-2 transition-all ${
+                    activePage === "home"
+                      ? "bg-emerald-600 text-white shadow-sm"
+                      : "text-slate-600 hover:bg-slate-100"
+                  }`}
+                >
+                  <span>🏛️</span>
+                  <span>١. الصفحة الرئيسية (القاعات)</span>
+                </button>
+
+                <button
+                  onClick={() => setActivePage("book")}
+                  className={`px-4 py-2 rounded-xl text-sm font-bold flex items-center gap-2 transition-all ${
+                    activePage === "book"
+                      ? "bg-emerald-600 text-white shadow-sm"
+                      : "text-slate-600 hover:bg-slate-100"
+                  }`}
+                >
+                  <span>📅</span>
+                  <span>٢. نموذج حجز قاعة</span>
+                </button>
+
+                <button
+                  onClick={() => setActivePage("my-bookings")}
+                  className={`px-4 py-2 rounded-xl text-sm font-bold flex items-center gap-2 transition-all ${
+                    activePage === "my-bookings"
+                      ? "bg-emerald-600 text-white shadow-sm"
+                      : "text-slate-600 hover:bg-slate-100"
+                  }`}
+                >
+                  <span>🗂️</span>
+                  <span>٣. حجوزاتي ({myBookings.length})</span>
+                </button>
+
+                {role === "coordinator" && (
+                  <button
+                    onClick={() => setActivePage("coordinator")}
+                    className={`px-4 py-2 rounded-xl text-sm font-bold flex items-center gap-2 transition-all ${
+                      activePage === "coordinator"
+                        ? "bg-emerald-600 text-white shadow-sm"
+                        : "text-slate-600 hover:bg-slate-100"
+                    }`}
+                  >
+                    <span>📊</span>
+                    <span>٤. لوحة المنسق</span>
+                    {pendingCount > 0 && (
+                      <span className="px-1.5 py-0.5 text-[11px] rounded-full bg-amber-500 text-white">
+                        {pendingCount}
+                      </span>
+                    )}
+                  </button>
+                )}
+              </div>
+
+              <button
+                onClick={handleResetDemo}
+                className="text-xs font-semibold text-slate-500 hover:text-emerald-700 px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 transition-all"
+              >
+                ↻ استعادة البيانات التجريبية
+              </button>
+            </nav>
+          </header>
+
+          {/* Toast Notification */}
+          {toast && (
+            <div className="fixed bottom-20 md:bottom-6 left-4 right-4 md:left-auto md:right-6 z-50 bg-slate-900 text-white px-4 py-3 rounded-xl shadow-xl border border-slate-700 flex items-center gap-2.5 text-sm">
+              <span className="text-emerald-400 font-bold">✓</span>
+              <span>{toast.text}</span>
+            </div>
+          )}
+
+          {/* MAIN CONTENT */}
+          <main className="max-w-7xl mx-auto px-4 pt-5 space-y-6">
+            {/* ============================================================= */}
+            {/* 1. الصفحة الرئيسية: نظرة عامة + بطاقات القاعات الخمس         */}
+            {/* ============================================================= */}
+            {activePage === "home" && (
+              <div className="space-y-6">
+                {/* Top Summary Banner */}
+                <div className="bg-white border border-slate-200/90 shadow-sm rounded-2xl p-4 sm:p-5 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                        {role === "employee"
+                          ? "وضع الموظف: استعراض القاعات وحجز المواعيد"
+                          : "وضع المنسق: صلاحية كاملة لاعتماد الحجوزات وإغلاق القاعات"}
+                      </span>
+                      <span className="text-xs text-slate-500">
+                        • بيانات تجريبية محفوظة محليًا
+                      </span>
+                    </div>
+                    <h2 className="text-lg sm:text-xl font-bold text-slate-900">
+                      دليل قاعات التدريب وحالة التوافر
+                    </h2>
+                  </div>
+
+                  <div className="flex items-center gap-2 w-full md:w-auto">
+                    <button
+                      onClick={() => setActivePage("book")}
+                      className="flex-1 md:flex-none bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs sm:text-sm px-4 py-2.5 rounded-xl shadow-sm shadow-emerald-600/20 transition-all"
+                    >
+                      + حجز قاعة تدريبية
+                    </button>
+                  </div>
+                </div>
+
+                {/* Alert Banner for Grand Hall Closure */}
+                {halls.find((h) => h.id === "hall-1" && h.isClosed) && (
+                  <div className="bg-rose-50 border border-rose-200 rounded-2xl p-4 flex items-start gap-3">
+                    <span className="text-rose-600 text-lg leading-none mt-0.5">⚠️</span>
+                    <div className="text-xs sm:text-sm text-rose-900 space-y-0.5">
+                      <p className="font-bold">تنبيه صيانة مجدولة — القاعة الكبرى:</p>
+                      <p className="text-rose-800">
+                        «القاعة الكبرى» مغلقة للصيانة من <strong>27 إلى 29 أكتوبر</strong>. الحجز متاح في بقية القاعات الأربع أو في التواريخ الأخرى.
+                      </p>
+                    </div>
+                  </div>
+                )}
+
+                {/* KPI Strip */}
+                <div className="grid grid-cols-3 gap-3">
+                  <div className="bg-white border border-slate-200/90 shadow-sm rounded-2xl p-3.5 sm:p-4 text-center">
+                    <div className="text-2xl sm:text-3xl font-extrabold text-emerald-600">
+                      {openHallsCount} / {halls.length}
+                    </div>
+                    <div className="text-xs sm:text-sm font-semibold text-slate-600 mt-1">
+                      قاعات متاحة حاليًا
+                    </div>
+                  </div>
+                  <div className="bg-white border border-slate-200/90 shadow-sm rounded-2xl p-3.5 sm:p-4 text-center">
+                    <div className="text-2xl sm:text-3xl font-extrabold text-amber-500">
+                      {pendingCount}
+                    </div>
+                    <div className="text-xs sm:text-sm font-semibold text-slate-600 mt-1">
+                      طلبات بانتظار الاعتماد
+                    </div>
+                  </div>
+                  <div className="bg-white border border-slate-200/90 shadow-sm rounded-2xl p-3.5 sm:p-4 text-center">
+                    <div className="text-2xl sm:text-3xl font-extrabold text-slate-800">
+                      {bookings.length}
+                    </div>
+                    <div className="text-xs sm:text-sm font-semibold text-slate-600 mt-1">
+                      إجمالي الحجوزات المسجلة
+                    </div>
+                  </div>
+                </div>
+
+                {/* 5 Training Halls Grid */}
+                <div className="space-y-3">
+                  <h3 className="font-bold text-base sm:text-lg text-slate-800">
+                    قاعات المركز التدريبية ({halls.length})
+                  </h3>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    {halls.map((hall) => (
+                      <div
+                        key={hall.id}
+                        className={`bg-white border rounded-2xl p-5 shadow-sm flex flex-col justify-between space-y-4 transition-all ${
+                          hall.isClosed ? "border-rose-200 bg-rose-50/20" : "border-slate-200/90"
+                        }`}
+                      >
+                        <div className="space-y-3">
+                          <div className="flex items-start justify-between gap-2">
+                            <div>
+                              <h4 className="font-bold text-base sm:text-lg text-slate-900">
+                                {hall.name}
+                              </h4>
+                              <p className="text-xs text-slate-500 mt-0.5">{hall.floor}</p>
+                            </div>
+
+                            {hall.isClosed ? (
+                              <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-rose-100 text-rose-800 border border-rose-200 shrink-0">
+                                ✕ مغلقة للصيانة
+                              </span>
+                            ) : (
+                              <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 shrink-0">
+                                ✓ متاحة
+                              </span>
+                            )}
+                          </div>
+
+                          {/* Capacity Pill */}
+                          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold">
+                            <span>👥 السعة الاستيعابية:</span>
+                            <span>{hall.capacity} متدرب</span>
+                          </div>
+
+                          {/* Closure Notice if Closed */}
+                          {hall.isClosed && (
+                            <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800 leading-relaxed">
+                              <strong>فترة الإغلاق:</strong> من {hall.closureStart} إلى {hall.closureEnd}
+                              <br />
+                              <span className="opacity-90">{hall.closureReason}</span>
+                            </div>
+                          )}
+
+                          {/* Equipment Tags */}
+                          <div className="flex flex-wrap gap-1.5 pt-1">
+                            {hall.equipment.map((eq, idx) => (
+                              <span
+                                key={idx}
+                                className="text-[11px] font-medium px-2.5 py-1 rounded-lg bg-slate-50 border border-slate-200/80 text-slate-600"
+                              >
+                                {eq}
+                              </span>
+                            ))}
+                          </div>
+
+                          {/* Weekly Availability View (Sunday to Thursday) */}
+                          <div className="pt-2.5 border-t border-slate-100 space-y-2">
+                            <div className="flex items-center justify-between text-[11px]">
+                              <span className="font-bold text-slate-700">
+                                الجدول الأسبوعي (25 - 29 أكتوبر)
+                              </span>
+                              <div className="flex items-center gap-2">
+                                <span className="inline-flex items-center gap-1 text-emerald-700 font-semibold">
+                                  <span className="w-2 h-2 rounded-full bg-emerald-500"></span>
+                                  متاح
+                                </span>
+                                <span className="inline-flex items-center gap-1 text-amber-700 font-semibold">
+                                  <span className="w-2 h-2 rounded-full bg-amber-500"></span>
+                                  محجوز
+                                </span>
+                              </div>
+                            </div>
+
+                            <div className="grid grid-cols-5 gap-1.5">
+                              {[
+                                { day: "الأحد", date: "2026-10-25", shortDate: "25/10" },
+                                { day: "الإثنين", date: "2026-10-26", shortDate: "26/10" },
+                                { day: "الثلاثاء", date: "2026-10-27", shortDate: "27/10" },
+                                { day: "الأربعاء", date: "2026-10-28", shortDate: "28/10" },
+                                { day: "الخميس", date: "2026-10-29", shortDate: "29/10" },
+                              ].map((slot) => {
+                                const closedDay = isDateInClosure(hall, slot.date);
+                                const dayBookings = bookings.filter(
+                                  (b) =>
+                                    b.hallId === hall.id &&
+                                    b.date === slot.date &&
+                                    (b.status === "مؤكد" || b.status === "قيد المراجعة")
+                                );
+                                const isBooked = dayBookings.length > 0;
+
+                                let boxStyle =
+                                  "bg-emerald-50 border-emerald-200 text-emerald-800";
+                                let statusText = "متاح";
+
+                                if (closedDay) {
+                                  boxStyle = "bg-rose-50 border-rose-200 text-rose-700";
+                                  statusText = "مغلق";
+                                } else if (isBooked) {
+                                  boxStyle = "bg-amber-50 border-amber-300 text-amber-800";
+                                  statusText = "محجوز";
+                                }
+
+                                return (
+                                  <div
+                                    key={slot.date}
+                                    title={
+                                      closedDay
+                                        ? "مغلق للصيانة"
+                                        : isBooked
+                                        ? dayBookings
+                                            .map((b) => `${b.timeSlot}: ${b.courseTitle}`)
+                                            .join(" | ")
+                                        : "متاح للحجز"
+                                    }
+                                    className={`border rounded-lg p-1.5 text-center transition-all ${boxStyle}`}
+                                  >
+                                    <div className="text-[10px] font-bold leading-tight">
+                                      {slot.day}
+                                    </div>
+                                    <div className="text-[9px] opacity-75 mt-0.5">
+                                      {slot.shortDate}
+                                    </div>
+                                    <div className="text-[10px] font-extrabold mt-1">
+                                      {statusText}
+                                    </div>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Card Footer Action */}
+                        <div className="pt-3 border-t border-slate-100 flex items-center gap-2">
+                          <button
+                            onClick={() => handleQuickBookHall(hall.id)}
+                            className="w-full py-2.5 px-4 rounded-xl text-xs sm:text-sm font-bold bg-emerald-600 hover:bg-emerald-700 text-white transition-all"
+                          >
+                            {hall.isClosed ? "حجز في تاريخ متاح" : "احجز هذه القاعة"}
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* ============================================================= */}
+            {/* 2. نموذج حجز قاعة تدريبية                                     */}
+            {/* ============================================================= */}
+            {activePage === "book" && (
+              <div className="max-w-2xl mx-auto">
+                <div className="bg-white border border-slate-200/90 shadow-sm rounded-2xl p-5 sm:p-7 space-y-5">
+                  <div className="border-b border-slate-100 pb-4">
+                    <h2 className="text-xl font-bold text-slate-900">نموذج حجز قاعة تدريبية</h2>
+                    <p className="text-xs sm:text-sm text-slate-500 mt-1">
+                      اختر القاعة والتاريخ المناسبين، وسيتم التحقق تلقائيًا من عدم وجود تعارض أو صيانة.
+                    </p>
+                  </div>
+
+                  {formError && (
+                    <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs sm:text-sm font-medium leading-relaxed">
+                      ⚠️ {formError}
+                    </div>
+                  )}
+
+                  <form onSubmit={handleBookingSubmit} className="space-y-4">
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                        القاعة التدريبية المطلوبة
+                      </label>
+                      <select
+                        value={form.hallId}
+                        onChange={(e) => {
+                          setForm({ ...form, hallId: e.target.value });
+                          setFormError("");
+                        }}
+                        className="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-300 rounded-xl focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20"
+                      >
+                        {halls.map((h) => (
+                          <option key={h.id} value={h.id}>
+                            {h.name} (السعة: {h.capacity} متدرب){" "}
+                            {h.isClosed ? `— [مغلقة ${h.closureStart} إلى ${h.closureEnd}]` : ""}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div>
+                        <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                          اسم مقدم الطلب (بيانات تجريبية)
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          value={form.employeeName}
+                          onChange={(e) => setForm({ ...form, employeeName: e.target.value })}
+                          className="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-300 rounded-xl focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                          الإدارة / القسم
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          value={form.department}
+                          onChange={(e) => setForm({ ...form, department: e.target.value })}
+                          className="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-300 rounded-xl focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20"
+                        />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                        عنوان البرنامج التدريبي أو الورشة
+                      </label>
+                      <input
+                        type="text"
+                        required
+                        placeholder="مثال: ورشة عمل تطوير مهارات العرض والتقديم"
+                        value={form.courseTitle}
+                        onChange={(e) => setForm({ ...form, courseTitle: e.target.value })}
+                        className="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-300 rounded-xl focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20"
+                      />
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                      <div>
+                        <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                          التاريخ
+                        </label>
+                        <input
+                          type="date"
+                          required
+                          min={new Date().toLocaleDateString("en-CA")}
+                          value={form.date}
+                          onChange={(e) => {
+                            setForm({ ...form, date: e.target.value });
+                            setFormError("");
+                          }}
+                          className="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-300 rounded-xl focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                          الفترة الزمنية
+                        </label>
+                        <select
+                          value={form.timeSlot}
+                          onChange={(e) => {
+                            setForm({ ...form, timeSlot: e.target.value });
+                            setFormError("");
+                          }}
+                          className="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-300 rounded-xl focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20"
+                        >
+                          <option>09:00 ص - 12:00 م</option>
+                          <option>09:00 ص - 01:00 م</option>
+                          <option>10:00 ص - 01:00 م</option>
+                          <option>01:00 م - 04:00 م</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                          عدد الحضور المتوقع
+                        </label>
+                        <input
+                          type="number"
+                          min="2"
+                          max="200"
+                          required
+                          value={form.attendees}
+                          onChange={(e) => {
+                            setForm({ ...form, attendees: e.target.value });
+                            setFormError("");
+                          }}
+                          className={`w-full px-3.5 py-2.5 text-sm bg-white border rounded-xl focus:ring-2 ${
+                            (() => {
+                              const currentHall = halls.find((h) => h.id === form.hallId);
+                              return currentHall && Number(form.attendees) > currentHall.capacity
+                                ? "border-rose-400 focus:border-rose-500 focus:ring-rose-500/20"
+                                : "border-slate-300 focus:border-emerald-500 focus:ring-emerald-500/20";
+                            })()
+                          }`}
+                        />
+                      </div>
+                    </div>
+
+                    {(() => {
+                      const currentHall = halls.find((h) => h.id === form.hallId);
+                      if (currentHall && Number(form.attendees) > currentHall.capacity) {
+                        return (
+                          <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs sm:text-sm font-medium leading-relaxed">
+                            ⚠️ لا يمكن إتمام الحجز: عدد الحضور المدخل ({form.attendees} متدرب) يتجاوز سعة «{currentHall.name}». السعة المتاحة لهذه القاعة هي <strong>{currentHall.capacity} متدرب</strong> كحد أقصى.
+                          </div>
+                        );
+                      }
+                      return null;
+                    })()}
+
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                        متطلبات تجهيز إضافية (اختياري)
+                      </label>
+                      <textarea
+                        rows={2}
+                        placeholder="أضف أي ملاحظات تخص ترتيب القاعة أو الأجهزة..."
+                        value={form.notes}
+                        onChange={(e) => setForm({ ...form, notes: e.target.value })}
+                        className="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-300 rounded-xl focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20"
+                      />
+                    </div>
+
+                    <div className="pt-2 flex items-center justify-end gap-3">
+                      <button
+                        type="button"
+                        onClick={() => setActivePage("home")}
+                        className="px-4 py-2.5 rounded-xl text-sm font-bold bg-white hover:bg-slate-50 text-slate-700 border border-slate-200"
+                      >
+                        رجوع
+                      </button>
+                      <button
+                        type="submit"
+                        disabled={(() => {
+                          const currentHall = halls.find((h) => h.id === form.hallId);
+                          return currentHall ? Number(form.attendees) > currentHall.capacity : false;
+                        })()}
+                        className={`px-6 py-2.5 rounded-xl text-sm font-bold text-white shadow-sm transition-all ${
+                          (() => {
+                            const currentHall = halls.find((h) => h.id === form.hallId);
+                            return currentHall && Number(form.attendees) > currentHall.capacity
+                              ? "bg-slate-300 cursor-not-allowed shadow-none"
+                              : "bg-emerald-600 hover:bg-emerald-700 shadow-emerald-600/20";
+                          })()
+                        }`}
+                      >
+                        إرسال طلب الحجز
+                      </button>
+                    </div>
+                  </form>
+                </div>
+              </div>
+            )}
+
+            {/* ============================================================= */}
+            {/* 3. حجوزاتي (طلبات الموظف الحالي وحالتها)                      */}
+            {/* ============================================================= */}
+            {activePage === "my-bookings" && (
+              <div className="space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h2 className="text-xl font-bold text-slate-900">حجوزاتي التدريبية</h2>
+                    <p className="text-xs sm:text-sm text-slate-500">
+                      متابعة حالة طلبات حجز القاعات الخاصة بك ({myBookings.length} حجوزات)
+                    </p>
+                  </div>
+                  <button
+                    onClick={() => setActivePage("book")}
+                    className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs sm:text-sm px-4 py-2.5 rounded-xl shadow-sm"
+                  >
+                    + حجز جديد
+                  </button>
+                </div>
+
+                {myBookings.length === 0 ? (
+                  <div className="bg-white border border-slate-200 rounded-2xl p-8 text-center text-slate-500 text-sm">
+                    لا توجد حجوزات مسجلة باسمك حاليًا.
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    {myBookings.map((bk) => (
+                      <div
+                        key={bk.id}
+                        className="bg-white border border-slate-200/90 shadow-sm rounded-2xl p-5 flex flex-col justify-between space-y-4"
+                      >
+                        <div className="space-y-2.5">
+                          <div className="flex items-center justify-between">
+                            <span className="text-xs font-mono font-bold text-emerald-700">
+                              {bk.id}
+                            </span>
+                            <StatusBadge status={bk.status} />
+                          </div>
+                          <h3 className="font-bold text-base text-slate-900 leading-snug">
+                            {bk.courseTitle}
+                          </h3>
+                          <div className="text-xs font-semibold text-slate-600">
+                            🏛️ {bk.hallName} • 👥 {bk.attendees} متدرب
+                          </div>
+                        </div>
+
+                        <div className="bg-slate-50 border border-slate-200/70 rounded-xl p-3 text-xs space-y-1.5">
+                          <div className="flex justify-between">
+                            <span className="text-slate-500">التاريخ:</span>
+                            <span className="font-bold text-slate-800">{bk.date}</span>
+                          </div>
+                          <div className="flex justify-between">
+                            <span className="text-slate-500">الوقت:</span>
+                            <span className="font-bold text-slate-800">{bk.timeSlot}</span>
+                          </div>
+                          {bk.notes && (
+                            <div className="pt-1.5 border-t border-slate-200/70 text-[11px] text-slate-600">
+                              {bk.notes}
+                            </div>
+                          )}
+                        </div>
+
+                        {(bk.status === "قيد المراجعة" || bk.status === "مؤكد") && (
+                          <button
+                            onClick={() => handleCancelBooking(bk.id)}
+                            className="w-full py-2 rounded-xl text-xs font-bold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 transition-all"
+                          >
+                            إلغاء الحجز
+                          </button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* ============================================================= */}
+            {/* 4. لوحة المنسق (اعتماد الحجوزات الـ 10 + التحكم بحالة القاعات) */}
+            {/* ============================================================= */}
+            {activePage === "coordinator" && (
+              <div className="space-y-6">
+                {role !== "coordinator" ? (
+                  <div className="bg-amber-50 border border-amber-200 rounded-2xl p-6 text-center space-y-3">
+                    <p className="font-bold text-amber-900">
+                      هذه الصفحة مخصصة للمنسق فقط.
+                    </p>
+                    <button
+                      onClick={() => handleRoleSwitch("coordinator")}
+                      className="px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 text-white"
+                    >
+                      التبديل إلى وضع «أنا المنسق»
+                    </button>
+                  </div>
+                ) : (
+                  <>
+                    {/* Coordinator Header */}
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div>
+                        <h2 className="text-xl font-bold text-slate-900">
+                          لوحة تحكم منسق القاعات
+                        </h2>
+                        <p className="text-xs sm:text-sm text-slate-500">
+                          اعتماد أو رفض طلبات الحجز، وإدارة فترات إغلاق وصيانة القاعات
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <button
+                          onClick={() => {
+                            const firstOpen = halls.find((h) => !h.isClosed);
+                            setCloseHallForm({
+                              hallId: firstOpen ? firstOpen.id : halls[0].id,
+                              closureStart: "2026-10-27",
+                              closureEnd: "2026-10-29",
+                              closureReason: "",
+                            });
+                            setIsCloseModalOpen(true);
+                          }}
+                          className="text-xs font-bold px-3.5 py-2 rounded-xl bg-rose-600 text-white hover:bg-rose-700 shadow-sm transition-all"
+                        >
+                          🔒 إغلاق قاعة
+                        </button>
+                        <button
+                          onClick={handleResetDemo}
+                          className="text-xs font-bold px-3 py-2 rounded-xl bg-white border border-slate-200 text-slate-700 hover:bg-slate-50"
+                        >
+                          ↻ استعادة البيانات الافتراضية
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* KPI Cards */}
+                    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                      <div className="bg-white border border-slate-200 rounded-2xl p-4">
+                        <div className="text-xs text-slate-500">إجمالي الحجوزات</div>
+                        <div className="text-2xl font-extrabold text-slate-900 mt-1">
+                          {bookings.length}
+                        </div>
+                      </div>
+                      <div className="bg-white border border-slate-200 rounded-2xl p-4">
+                        <div className="text-xs text-slate-500">بانتظار الاعتماد</div>
+                        <div className="text-2xl font-extrabold text-amber-500 mt-1">
+                          {pendingCount}
+                        </div>
+                      </div>
+                      <div className="bg-white border border-slate-200 rounded-2xl p-4">
+                        <div className="text-xs text-slate-500">حجوزات مؤكدة</div>
+                        <div className="text-2xl font-extrabold text-emerald-600 mt-1">
+                          {confirmedCount}
+                        </div>
+                      </div>
+                      <div className="bg-white border border-slate-200 rounded-2xl p-4">
+                        <div className="text-xs text-slate-500">القاعات المتاحة</div>
+                        <div className="text-2xl font-extrabold text-sky-600 mt-1">
+                          {openHallsCount} من {halls.length}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Quick Hall Closure Control Bar */}
+                    <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 space-y-3">
+                      <h3 className="font-bold text-sm sm:text-base text-slate-900">
+                        التحكم السريع بحالة القاعات (فتح / إغلاق للصيانة)
+                      </h3>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
+                        {halls.map((h) => (
+                          <div
+                            key={h.id}
+                            className={`p-3 rounded-xl border flex flex-col justify-between gap-2 ${
+                              h.isClosed
+                                ? "bg-rose-50/60 border-rose-200"
+                                : "bg-slate-50 border-slate-200/80"
+                            }`}
+                          >
+                            <div>
+                              <div className="font-bold text-xs text-slate-900">{h.name}</div>
+                              <div className="text-[11px] text-slate-500 mt-0.5">
+                                {h.isClosed
+                                  ? `مغلقة (${h.closureStart} إلى ${h.closureEnd})`
+                                  : `متاحة • سعة ${h.capacity}`}
+                              </div>
+                              {h.isClosed && h.closureReason && (
+                                <div className="text-[10px] text-rose-700 mt-1 line-clamp-2">
+                                  السبب: {h.closureReason}
+                                </div>
+                              )}
+                            </div>
+                            <button
+                              onClick={() => {
+                                if (h.isClosed) {
+                                  handleToggleHallClosure(h.id);
+                                } else {
+                                  setCloseHallForm({
+                                    hallId: h.id,
+                                    closureStart: "2026-10-27",
+                                    closureEnd: "2026-10-29",
+                                    closureReason: "",
+                                  });
+                                  setIsCloseModalOpen(true);
+                                }
+                              }}
+                              className={`w-full py-1.5 rounded-lg text-[11px] font-bold transition-all ${
+                                h.isClosed
+                                  ? "bg-emerald-600 text-white hover:bg-emerald-700"
+                                  : "bg-white text-rose-700 border border-rose-200 hover:bg-rose-50"
+                              }`}
+                            >
+                              {h.isClosed ? "إعادة فتح القاعة" : "إغلاق القاعة"}
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* Modal for Closing a Hall with Dates & Reason */}
+                    {isCloseModalOpen && (
+                      <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+                        <div className="bg-white border border-slate-200 rounded-2xl shadow-xl max-w-md w-full p-5 sm:p-6 space-y-4">
+                          <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+                            <h3 className="font-bold text-base sm:text-lg text-slate-900">
+                              🔒 إغلاق قاعة تدريبية
+                            </h3>
+                            <button
+                              type="button"
+                              onClick={() => setIsCloseModalOpen(false)}
+                              className="text-slate-400 hover:text-slate-700 text-lg font-bold px-2"
+                            >
+                              ✕
+                            </button>
+                          </div>
+
+                          <form onSubmit={handleCloseHallSubmit} className="space-y-4">
+                            <div>
+                              <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                                اختر القاعة
+                              </label>
+                              <select
+                                value={closeHallForm.hallId}
+                                onChange={(e) =>
+                                  setCloseHallForm({ ...closeHallForm, hallId: e.target.value })
+                                }
+                                className="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-300 rounded-xl focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20"
+                              >
+                                {halls.map((h) => (
+                                  <option key={h.id} value={h.id}>
+                                    {h.name} (السعة: {h.capacity} متدرب)
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+
+                            <div className="grid grid-cols-2 gap-3">
+                              <div>
+                                <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                                  من تاريخ
+                                </label>
+                                <input
+                                  type="date"
+                                  required
+                                  value={closeHallForm.closureStart}
+                                  onChange={(e) =>
+                                    setCloseHallForm({
+                                      ...closeHallForm,
+                                      closureStart: e.target.value,
+                                    })
+                                  }
+                                  className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-xl focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20"
+                                />
+                              </div>
+                              <div>
+                                <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                                  إلى تاريخ
+                                </label>
+                                <input
+                                  type="date"
+                                  required
+                                  min={closeHallForm.closureStart}
+                                  value={closeHallForm.closureEnd}
+                                  onChange={(e) =>
+                                    setCloseHallForm({
+                                      ...closeHallForm,
+                                      closureEnd: e.target.value,
+                                    })
+                                  }
+                                  className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-xl focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20"
+                                />
+                              </div>
+                            </div>
+
+                            <div>
+                              <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                                سبب الإغلاق (سيظهر للموظفين)
+                              </label>
+                              <textarea
+                                rows={3}
+                                required
+                                placeholder="مثال: صيانة أجهزة التكييف أو تجهيز القاعة لفعالية رسمية..."
+                                value={closeHallForm.closureReason}
+                                onChange={(e) =>
+                                  setCloseHallForm({
+                                    ...closeHallForm,
+                                    closureReason: e.target.value,
+                                  })
+                                }
+                                className="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-300 rounded-xl focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20"
+                              />
+                            </div>
+
+                            <div className="pt-2 flex items-center justify-end gap-2">
+                              <button
+                                type="button"
+                                onClick={() => setIsCloseModalOpen(false)}
+                                className="px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-white hover:bg-slate-50 text-slate-700 border border-slate-200"
+                              >
+                                إلغاء
+                              </button>
+                              <button
+                                type="submit"
+                                className="px-5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-rose-600 hover:bg-rose-700 text-white shadow-sm"
+                              >
+                                تأكيد إغلاق القاعة
+                              </button>
+                            </div>
+                          </form>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* All 10 Bookings Table / Mobile Cards */}
+                    <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden">
+                      <div className="p-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
+                        <h3 className="font-bold text-sm sm:text-base text-slate-900">
+                          سجل طلبات الحجز ({filteredCoordinatorBookings.length})
+                        </h3>
+
+                        {/* Filter Pills */}
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {["الكل", "قيد المراجعة", "مؤكد", "مرفوض", "مكتمل"].map((st) => (
+                            <button
+                              key={st}
+                              onClick={() => setStatusFilter(st)}
+                              className={`px-3 py-1 rounded-full text-xs font-bold transition-all ${
+                                statusFilter === st
+                                  ? "bg-emerald-600 text-white"
+                                  : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                              }`}
+                            >
+                              {st}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
+                      {/* Desktop Table */}
+                      <div className="hidden md:block overflow-x-auto">
+                        <table className="w-full text-right text-sm">
+                          <thead className="bg-slate-50 text-slate-600 border-b border-slate-200/80">
+                            <tr>
+                              <th className="p-3.5 font-bold">الرقم</th>
+                              <th className="p-3.5 font-bold">القاعة</th>
+                              <th className="p-3.5 font-bold">البرنامج التدريبي</th>
+                              <th className="p-3.5 font-bold">مقدم الطلب</th>
+                              <th className="p-3.5 font-bold">التاريخ والوقت</th>
+                              <th className="p-3.5 font-bold">الحالة</th>
+                              <th className="p-3.5 font-bold">الإجراء</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-100">
+                            {filteredCoordinatorBookings.map((bk) => (
+                              <tr key={bk.id} className="hover:bg-slate-50/80">
+                                <td className="p-3.5 font-mono text-xs font-bold text-slate-700">
+                                  {bk.id}
+                                </td>
+                                <td className="p-3.5 font-bold text-slate-800">{bk.hallName}</td>
+                                <td className="p-3.5 max-w-xs">
+                                  <div className="font-semibold text-slate-900 truncate">
+                                    {bk.courseTitle}
+                                  </div>
+                                  <div className="text-xs text-slate-500">
+                                    الحضور: {bk.attendees} متدرب
+                                  </div>
+                                </td>
+                                <td className="p-3.5">
+                                  <div className="text-xs font-bold text-slate-800">
+                                    {bk.employeeName}
+                                  </div>
+                                  <div className="text-[11px] text-slate-500">{bk.department}</div>
+                                </td>
+                                <td className="p-3.5 text-xs">
+                                  <div className="font-bold text-slate-800">{bk.date}</div>
+                                  <div className="text-slate-500">{bk.timeSlot}</div>
+                                </td>
+                                <td className="p-3.5">
+                                  <StatusBadge status={bk.status} />
+                                </td>
+                                <td className="p-3.5">
+                                  <div className="flex items-center gap-1.5">
+                                    <button
+                                      onClick={() => handleCoordinatorDecision(bk.id, "مؤكد")}
+                                      className="px-2.5 py-1 rounded-lg text-xs font-bold bg-emerald-600 text-white hover:bg-emerald-700"
+                                    >
+                                      اعتماد
+                                    </button>
+                                    <button
+                                      onClick={() => handleCoordinatorDecision(bk.id, "مرفوض")}
+                                      className="px-2.5 py-1 rounded-lg text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100"
+                                    >
+                                      رفض
+                                    </button>
+                                  </div>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+
+                      {/* Mobile Stacked Cards */}
+                      <div className="md:hidden divide-y divide-slate-100">
+                        {filteredCoordinatorBookings.map((bk) => (
+                          <div key={bk.id} className="p-4 space-y-2.5">
+                            <div className="flex items-center justify-between">
+                              <span className="font-mono text-xs font-bold text-emerald-700">
+                                {bk.id} • {bk.hallName}
+                              </span>
+                              <StatusBadge status={bk.status} />
+                            </div>
+                            <div className="font-bold text-sm text-slate-900">{bk.courseTitle}</div>
+                            <div className="text-xs text-slate-600">
+                              {bk.employeeName} ({bk.department})
+                            </div>
+                            <div className="text-xs text-slate-500">
+                              📅 {bk.date} | ⏰ {bk.timeSlot} | 👥 {bk.attendees} متدرب
+                            </div>
+                            <div className="flex items-center gap-2 pt-1">
+                              <button
+                                onClick={() => handleCoordinatorDecision(bk.id, "مؤكد")}
+                                className="flex-1 py-2 rounded-xl text-xs font-bold bg-emerald-600 text-white"
+                              >
+                                ✓ اعتماد الطلب
+                              </button>
+                              <button
+                                onClick={() => handleCoordinatorDecision(bk.id, "مرفوض")}
+                                className="flex-1 py-2 rounded-xl text-xs font-bold bg-rose-50 text-rose-700 border border-rose-200"
+                              >
+                                ✕ رفض الطلب
+                              </button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </>
+                )}
+              </div>
+            )}
+          </main>
+
+          {/* Mobile Bottom Navigation */}
+          <nav className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 px-2 py-1.5">
+            <div className={`grid ${role === "coordinator" ? "grid-cols-4" : "grid-cols-3"} gap-1`}>
+              <button
+                onClick={() => setActivePage("home")}
+                className={`flex flex-col items-center justify-center py-1.5 rounded-xl text-[11px] font-bold transition-all ${
+                  activePage === "home" ? "bg-emerald-600 text-white" : "text-slate-600"
+                }`}
+              >
+                <span className="text-base leading-none mb-1">🏛️</span>
+                <span>القاعات</span>
+              </button>
+
+              <button
+                onClick={() => setActivePage("book")}
+                className={`flex flex-col items-center justify-center py-1.5 rounded-xl text-[11px] font-bold transition-all ${
+                  activePage === "book" ? "bg-emerald-600 text-white" : "text-slate-600"
+                }`}
+              >
+                <span className="text-base leading-none mb-1">📅</span>
+                <span>حجز قاعة</span>
+              </button>
+
+              <button
+                onClick={() => setActivePage("my-bookings")}
+                className={`flex flex-col items-center justify-center py-1.5 rounded-xl text-[11px] font-bold transition-all ${
+                  activePage === "my-bookings" ? "bg-emerald-600 text-white" : "text-slate-600"
+                }`}
+              >
+                <span className="text-base leading-none mb-1">🗂️</span>
+                <span>حجوزاتي</span>
+              </button>
+
+              {role === "coordinator" && (
+                <button
+                  onClick={() => setActivePage("coordinator")}
+                  className={`flex flex-col items-center justify-center py-1.5 rounded-xl text-[11px] font-bold transition-all ${
+                    activePage === "coordinator" ? "bg-emerald-600 text-white" : "text-slate-600"
+                  }`}
+                >
+                  <span className="text-base leading-none mb-1">📊</span>
+                  <span>المنسق</span>
+                </button>
+              )}
+            </div>
+          </nav>
+        </div>
+      );
+    }
+
+    const root = ReactDOM.createRoot(document.getElementById("root"));
+    root.render(<App />);
+  </script>
+</body>
+</html>
