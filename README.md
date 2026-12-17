@@ -126,5 +126,5 @@
 
 ---
 
-**SDAIA Academy**  
+https://github.com/SDAIAAcademy
 *مرجع المتطلبات: `Final_Project_Requirements_AI_Productivity.docx`*
